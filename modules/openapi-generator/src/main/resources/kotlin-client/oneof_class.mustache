@@ -21,6 +21,18 @@ import com.squareup.moshi.JsonClass
 import com.fasterxml.jackson.annotation.JsonEnumDefaultValue
 {{/enumUnknownDefaultCase}}
 import com.fasterxml.jackson.annotation.JsonProperty
+{{#generateOneOfAnyOfWrappers}}
+import com.fasterxml.jackson.core.JsonGenerator
+import com.fasterxml.jackson.core.JsonParser
+import com.fasterxml.jackson.core.type.TypeReference
+import com.fasterxml.jackson.databind.DeserializationContext
+import com.fasterxml.jackson.databind.JsonDeserializer
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.JsonSerializer
+import com.fasterxml.jackson.databind.SerializerProvider
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize
+import com.fasterxml.jackson.databind.annotation.JsonSerialize
+{{/generateOneOfAnyOfWrappers}}
 {{#discriminator}}
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
@@ -287,6 +299,163 @@ import java.io.IOException
 {{/discriminator}}
 {{/kotlinx_serialization}}
 {{^kotlinx_serialization}}
+{{#jackson}}
+@JsonSerialize(using = {{classname}}Serializer::class)
+@JsonDeserialize(using = {{classname}}Deserializer::class)
+{{#nonPublicApi}}internal {{/nonPublicApi}}{{^nonPublicApi}}{{#explicitApi}}public {{/explicitApi}}{{/nonPublicApi}}sealed interface {{classname}} {
+{{#composedSchemas}}
+{{#oneOf}}
+{{^vendorExtensions.x-duplicated-data-type}}
+    @JvmInline
+    {{^nonPublicApi}}{{#explicitApi}}public {{/explicitApi}}{{/nonPublicApi}}value class {{#fnToValueClassName}}{{{dataType}}}{{/fnToValueClassName}}({{#nonPublicApi}}internal {{/nonPublicApi}}{{^nonPublicApi}}{{#explicitApi}}public {{/explicitApi}}{{/nonPublicApi}}val value: {{{dataType}}}) : {{classname}}
+
+{{/vendorExtensions.x-duplicated-data-type}}
+{{/oneOf}}
+{{/composedSchemas}}
+}
+
+{{#nonPublicApi}}internal {{/nonPublicApi}}{{^nonPublicApi}}{{#explicitApi}}public {{/explicitApi}}{{/nonPublicApi}}class {{classname}}Serializer : JsonSerializer<{{classname}}>() {
+    override fun serialize(value: {{classname}}, gen: JsonGenerator, serializers: SerializerProvider) {
+        when (value) {
+{{#composedSchemas}}
+{{#oneOf}}
+{{^vendorExtensions.x-duplicated-data-type}}
+            is {{classname}}.{{#fnToValueClassName}}{{{dataType}}}{{/fnToValueClassName}} -> gen.writeObject(value.value)
+{{/vendorExtensions.x-duplicated-data-type}}
+{{/oneOf}}
+{{/composedSchemas}}
+        }
+    }
+}
+
+{{#nonPublicApi}}internal {{/nonPublicApi}}{{^nonPublicApi}}{{#explicitApi}}public {{/explicitApi}}{{/nonPublicApi}}class {{classname}}Deserializer : JsonDeserializer<{{classname}}>() {
+    override fun deserialize(p: JsonParser, ctxt: DeserializationContext): {{classname}} {
+        val jsonNode = p.codec.readTree<JsonNode>(p)
+        val errorMessages = mutableListOf<String>()
+        var match = 0
+        var result: {{classname}}? = null
+
+{{#composedSchemas}}
+{{#oneOf}}
+{{^vendorExtensions.x-duplicated-data-type}}
+{{#isArray}}
+        if (jsonNode.isArray) {
+            try {
+                val instance = p.codec.readValue(p.codec.treeAsTokens(jsonNode), object : TypeReference<{{{dataType}}}>() {})
+                result = {{classname}}.{{#fnToValueClassName}}{{{dataType}}}{{/fnToValueClassName}}(instance)
+                match++
+            } catch (e: Exception) {
+                errorMessages.add("Failed to deserialize as {{{dataType}}}: ${e.message}")
+            }
+        }
+{{/isArray}}
+{{^isArray}}
+{{#isPrimitiveType}}
+{{#isString}}
+        if (jsonNode.isTextual) {
+            try {
+                val instance = p.codec.readValue(p.codec.treeAsTokens(jsonNode), object : TypeReference<{{{dataType}}}>() {})
+                result = {{classname}}.{{#fnToValueClassName}}{{{dataType}}}{{/fnToValueClassName}}(instance)
+                match++
+            } catch (e: Exception) {
+                errorMessages.add("Failed to deserialize as {{{dataType}}}: ${e.message}")
+            }
+        }
+{{/isString}}
+{{#isBoolean}}
+        if (jsonNode.isBoolean) {
+            try {
+                val instance = p.codec.readValue(p.codec.treeAsTokens(jsonNode), object : TypeReference<{{{dataType}}}>() {})
+                result = {{classname}}.{{#fnToValueClassName}}{{{dataType}}}{{/fnToValueClassName}}(instance)
+                match++
+            } catch (e: Exception) {
+                errorMessages.add("Failed to deserialize as {{{dataType}}}: ${e.message}")
+            }
+        }
+{{/isBoolean}}
+{{#isInteger}}
+{{^isLong}}
+        if (jsonNode.canConvertToInt()) {
+            try {
+                val instance = p.codec.readValue(p.codec.treeAsTokens(jsonNode), object : TypeReference<{{{dataType}}}>() {})
+                result = {{classname}}.{{#fnToValueClassName}}{{{dataType}}}{{/fnToValueClassName}}(instance)
+                match++
+            } catch (e: Exception) {
+                errorMessages.add("Failed to deserialize as {{{dataType}}}: ${e.message}")
+            }
+        }
+{{/isLong}}
+{{/isInteger}}
+{{#isLong}}
+        if (jsonNode.isIntegralNumber) {
+            try {
+                val instance = p.codec.readValue(p.codec.treeAsTokens(jsonNode), object : TypeReference<{{{dataType}}}>() {})
+                result = {{classname}}.{{#fnToValueClassName}}{{{dataType}}}{{/fnToValueClassName}}(instance)
+                match++
+            } catch (e: Exception) {
+                errorMessages.add("Failed to deserialize as {{{dataType}}}: ${e.message}")
+            }
+        }
+{{/isLong}}
+{{#isNumber}}
+{{#isDouble}}
+        if (jsonNode.isFloatingPointNumber) {
+            try {
+                val instance = p.codec.readValue(p.codec.treeAsTokens(jsonNode), object : TypeReference<{{{dataType}}}>() {})
+                result = {{classname}}.{{#fnToValueClassName}}{{{dataType}}}{{/fnToValueClassName}}(instance)
+                match++
+            } catch (e: Exception) {
+                errorMessages.add("Failed to deserialize as {{{dataType}}}: ${e.message}")
+            }
+        }
+{{/isDouble}}
+{{#isFloat}}
+        if (jsonNode.isFloatingPointNumber) {
+            try {
+                val instance = p.codec.readValue(p.codec.treeAsTokens(jsonNode), object : TypeReference<{{{dataType}}}>() {})
+                result = {{classname}}.{{#fnToValueClassName}}{{{dataType}}}{{/fnToValueClassName}}(instance)
+                match++
+            } catch (e: Exception) {
+                errorMessages.add("Failed to deserialize as {{{dataType}}}: ${e.message}")
+            }
+        }
+{{/isFloat}}
+{{^isDouble}}{{^isFloat}}{{^isInteger}}
+        if (jsonNode.isNumber) {
+            try {
+                val instance = p.codec.readValue(p.codec.treeAsTokens(jsonNode), object : TypeReference<{{{dataType}}}>() {})
+                result = {{classname}}.{{#fnToValueClassName}}{{{dataType}}}{{/fnToValueClassName}}(instance)
+                match++
+            } catch (e: Exception) {
+                errorMessages.add("Failed to deserialize as {{{dataType}}}: ${e.message}")
+            }
+        }
+{{/isInteger}}{{/isFloat}}{{/isDouble}}
+{{/isNumber}}
+{{/isPrimitiveType}}
+{{^isPrimitiveType}}
+        try {
+            val instance = p.codec.readValue(p.codec.treeAsTokens(jsonNode), object : TypeReference<{{{dataType}}}>() {})
+            result = {{classname}}.{{#fnToValueClassName}}{{{dataType}}}{{/fnToValueClassName}}(instance)
+            match++
+        } catch (e: Exception) {
+            errorMessages.add("Failed to deserialize as {{{dataType}}}: ${e.message}")
+        }
+{{/isPrimitiveType}}
+{{/isArray}}
+{{/vendorExtensions.x-duplicated-data-type}}
+{{/oneOf}}
+{{/composedSchemas}}
+
+        if (match == 1) {
+            return requireNotNull(result)
+        }
+
+        throw IOException("Failed deserialization for {{classname}}: $match classes match result, expected 1. Detailed failure message for oneOf schemas: ${errorMessages.joinToString(", ")}. JSON: $jsonNode")
+    }
+}
+{{/jackson}}
+{{^jackson}}
 {{#nonPublicApi}}internal {{/nonPublicApi}}{{^nonPublicApi}}{{#explicitApi}}public {{/explicitApi}}{{/nonPublicApi}}data class {{classname}}(var actualInstance: Any? = null) {
 
     {{^nonPublicApi}}{{#explicitApi}}public {{/explicitApi}}{{/nonPublicApi}}class CustomTypeAdapterFactory : TypeAdapterFactory {
@@ -548,4 +717,5 @@ import java.io.IOException
         }
     }
 }
+{{/jackson}}
 {{/kotlinx_serialization}}

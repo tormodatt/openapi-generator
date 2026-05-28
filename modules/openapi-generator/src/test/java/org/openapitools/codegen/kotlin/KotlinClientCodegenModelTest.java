@@ -650,6 +650,42 @@ public class KotlinClientCodegenModelTest {
         TestUtils.assertFileContains(parentModelKt, "val id: ObjectWithComplexOneOfId?");
     }
 
+    @Test(description = "generate oneOf wrapper with primitive and array types using jackson")
+    public void oneOfPrimitiveAndArrayJackson() throws IOException {
+        File output = Files.createTempDirectory("test").toFile();
+        output.deleteOnExit();
+
+        final CodegenConfigurator configurator = new CodegenConfigurator()
+                .setGeneratorName("kotlin")
+                .setLibrary("jvm-retrofit2")
+                .setAdditionalProperties(new HashMap<>() {{
+                    put(CodegenConstants.SERIALIZATION_LIBRARY, "jackson");
+                    put("generateOneOfAnyOfWrappers", true);
+                }})
+                .setInputSpec("src/test/resources/3_0/kotlin/oneof-string-or-array-string.yaml")
+                .setOutputDir(output.getAbsolutePath().replace("\\", "/"));
+
+        final ClientOptInput clientOptInput = configurator.toClientOptInput();
+        DefaultGenerator generator = new DefaultGenerator();
+        generator.opts(clientOptInput).generate();
+
+        final Path oneOfModelKt = Paths.get(output + "/src/main/kotlin/org/openapitools/client/models/StringOrArrayString.kt");
+        TestUtils.assertFileContains(oneOfModelKt,
+                "@JsonSerialize(using = StringOrArrayStringSerializer::class)",
+                "@JsonDeserialize(using = StringOrArrayStringDeserializer::class)",
+                "sealed interface StringOrArrayString",
+                "value class StringValue(val value: kotlin.String) : StringOrArrayString",
+                "value class ListStringValue(val value: kotlin.collections.List<kotlin.String>) : StringOrArrayString",
+                "class StringOrArrayStringSerializer : JsonSerializer<StringOrArrayString>()",
+                "class StringOrArrayStringDeserializer : JsonDeserializer<StringOrArrayString>()",
+                "if (jsonNode.isTextual)",
+                "if (jsonNode.isArray)");
+
+        final Path parentModelKt = Paths.get(output + "/src/main/kotlin/org/openapitools/client/models/ExampleModel.kt");
+        TestUtils.assertFileContains(parentModelKt, "val `value`: StringOrArrayString? = null");
+
+    }
+
     @Test(description = "generate anyOf wrapper with primitive types using kotlinx_serialization")
     public void anyOfPrimitiveKotlinxSerialization() throws IOException {
         File output = Files.createTempDirectory("test").toFile();
